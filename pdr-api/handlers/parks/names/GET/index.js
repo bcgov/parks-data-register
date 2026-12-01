@@ -76,7 +76,7 @@ function sendCsv(items) {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': 'attachment; filename="bc-parks-names.csv"',
       'Access-Control-Allow-Origin': '*',
-      'Cache-Control': 'public, max-age=3600'
+      'Cache-Control': 'no-cache'
     },
     body: rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
   };

@@ -3,10 +3,10 @@ name: Deploy PDR-Admin LZA Prod
 run-name: Deploying ${{ github.ref_name }} (Admin) to lza-prod
 
 on:
-  push:
-    tags:
-      - 'v*'
+  release:
+    types: [released]
   workflow_dispatch:
+  # Pre-releases deploy to lza-test only; publish a full release to deploy here
 
 permissions:
   id-token: write

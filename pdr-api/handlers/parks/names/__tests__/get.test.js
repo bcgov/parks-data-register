@@ -130,6 +130,7 @@ describe('All Park Names GET', () => {
     const res = await lambda.handler(event, null);
     expect(res.statusCode).toBe(200);
     expect(res.headers['Content-Type']).toBe('text/csv; charset=utf-8');
+    expect(res.headers['Cache-Control']).toBe('no-cache');
     const lines = res.body.trim().split('\r\n');
     expect(lines[0]).toBe('pk,displayId,legalName,displayName,phoneticName,type,status,effectiveDate');
     expect(lines.length).toBe(6);

@@ -61,6 +61,25 @@ Parameters:
   SSOJWKSUri:
     Type: String
     Default: https://dev.loginproxy.gov.bc.ca/auth/realms/bcparks-service-transformation/protocol/openid-connect/certs
+  # LZA "Data" security group, from the VPC_SG GitHub variable. Unlike DynamoDB and
+  # OpenSearch (HTTPS + IAM), Postgres connections need a network path into the VPC.
+  SecurityGroupId:
+    Type: String
+    Default: ''
+  # From the DB_SUBNET_IDS GitHub variable; keeps account IDs out of the repo.
+  DBSubnetIds:
+    Description: Subnets for the fee register Aurora cluster
+    Type: CommaDelimitedList
+    Default: ''
+  # 18+ for temporal keys.
+  DBEngineVersion:
+    Type: String
+    Default: '18.7'
+
+# Fee register (Aurora + its Lambdas) is lza-dev only for now (CMS-2205).
+Conditions:
+  # TODO: remove IsDev when the fee register deploys to test and prod.
+  IsDev: !Equals [!Ref Env, 'lza-dev']
 
 Resources:
 
@@ -792,6 +811,49 @@ Resources:
         PointInTimeRecoveryEnabled: true
     DependsOn: NameRegister
 
+  ## Aurora (fee register)
+  # One cluster per environment, like OpenSearch. See docs/aws-environments.md.
+  FeeDBSubnetGroup:
+    # TODO: remove IsDev when the fee register deploys to test and prod.
+    Condition: IsDev
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: !Sub 'Fee register ${Env}'
+      SubnetIds: !Ref DBSubnetIds
+
+  FeeDBCluster:
+    # TODO: remove IsDev when the fee register deploys to test and prod.
+    Condition: IsDev
+    Type: AWS::RDS::DBCluster
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBClusterIdentifier: !Sub 'fee-register-${Env}'
+      Engine: aurora-postgresql
+      EngineVersion: !Ref DBEngineVersion
+      DatabaseName: fee_register
+      MasterUsername: pdr_admin
+      # Password managed by RDS in Secrets Manager.
+      ManageMasterUserPassword: true
+      StorageEncrypted: true
+      DBSubnetGroupName: !Ref FeeDBSubnetGroup
+      VpcSecurityGroupIds:
+        - !Ref SecurityGroupId
+      ServerlessV2ScalingConfiguration:
+        MinCapacity: 0
+        MaxCapacity: 2
+        # Sleep after 20 min idle. Avoid frequent cron jobs, RDS Proxy and DB health checks.
+        SecondsUntilAutoPause: 1200
+
+  FeeDBInstance:
+    # TODO: remove IsDev when the fee register deploys to test and prod.
+    Condition: IsDev
+    Type: AWS::RDS::DBInstance
+    Properties:
+      DBClusterIdentifier: !Ref FeeDBCluster
+      DBInstanceClass: db.serverless
+      Engine: aurora-postgresql
+
   # Get sites by park id
   ParkSitesGet:
     FunctionName: ParkSitesGet
@@ -918,3 +980,13 @@ Outputs:
     Value: !Sub
       - 'https://${Domain}/'
       - Domain: !GetAtt OpenSearchSecondary.DomainEndpoint
+  FeeDBClusterArn:
+    # TODO: remove IsDev when the fee register deploys to test and prod.
+    Condition: IsDev
+    Description: 'Fee register Aurora cluster ARN'
+    Value: !GetAtt FeeDBCluster.DBClusterArn
+  FeeDBSecretArn:
+    # TODO: remove IsDev when the fee register deploys to test and prod.
+    Condition: IsDev
+    Description: 'Fee register Aurora master secret ARN'
+    Value: !GetAtt FeeDBCluster.MasterUserSecret.SecretArn

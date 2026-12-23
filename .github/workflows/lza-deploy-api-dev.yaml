@@ -70,5 +70,7 @@ jobs:
           OPENSEARCH_DOMAIN: ${{ vars.OPENSEARCH_DOMAIN_NAME }}
           TABLE_REGISTER: ${{ vars.TABLE_NAME_REGISTER }}
           TABLE_AUDIT: ${{ vars.TABLE_NAME_AUDIT }}
+          DB_SUBNET_IDS: ${{ vars.DB_SUBNET_IDS }}
+          VPC_SG: ${{ vars.VPC_SG }}
         run: |
-          sam deploy --config-env lza-dev --no-confirm-changeset --no-fail-on-empty-changeset --parameter-overrides "Stage=$STAGE" "Env=$ENV" "SSOIssuerUrl=$SSO_ISSUER" "SSOJWKSUri=$SSO_JWKSURI" "KMSKeyId=$KMS_KEY_ARN" "AccountId=$ACCT_ID" "EBSIops=$EBS_IOPS" "OpenSearchSecondaryDomainName=$OPENSEARCH_DOMAIN" "TableNameRegister=$TABLE_REGISTER" "TableNameAudit=$TABLE_AUDIT"
+          sam deploy --config-env lza-dev --no-confirm-changeset --no-fail-on-empty-changeset --parameter-overrides "Stage=$STAGE" "Env=$ENV" "SSOIssuerUrl=$SSO_ISSUER" "SSOJWKSUri=$SSO_JWKSURI" "KMSKeyId=$KMS_KEY_ARN" "AccountId=$ACCT_ID" "EBSIops=$EBS_IOPS" "OpenSearchSecondaryDomainName=$OPENSEARCH_DOMAIN" "TableNameRegister=$TABLE_REGISTER" "TableNameAudit=$TABLE_AUDIT" "DBSubnetIds=$DB_SUBNET_IDS" "SecurityGroupId=$VPC_SG"

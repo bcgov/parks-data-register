@@ -4,7 +4,7 @@ run-name: Deploying ${{ github.ref_name }} (Admin) to lza-dev
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - "pdr-admin/**"
   workflow_dispatch:

@@ -36,7 +36,7 @@ docker run -d -p 8000:8000 --name dynamodb amazon/dynamodb-local -jar DynamoDBLo
 The fee register uses PostgreSQL. Start PostgreSQL 18 in Docker, then apply the migrations from `pdr-api`:
 
 ```
-docker run -d -p 5432:5432 --name fee-register-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=fee_register postgres:18
+docker run -d -p 127.0.0.1:5432:5432 --name fee-register-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=fee_register postgres:18
 export DATABASE_URL=postgres://postgres:postgres@localhost:5432/fee_register
 yarn db:migrate
 ```

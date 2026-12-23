@@ -7,6 +7,7 @@
     "@aws-sdk/client-secrets-manager": "^3.1196.0",
     "@swc/core": "^1.16.32",
     "@swc/jest": "^0.2.39",
+    "@types/aws-lambda": "^8.10.166",
     "@types/jest": "^29",
     "@types/node": "^22",
     "@types/pg": "^8.23.1",

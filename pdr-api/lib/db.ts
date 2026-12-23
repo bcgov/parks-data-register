@@ -22,9 +22,15 @@ function getCredentials(): Promise<Credentials> {
 async function run<T>(fn: (client: Client) => Promise<T>): Promise<T> {
   const { username, password } = await getCredentials();
   const client = new Client({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: username, password, ssl: true });
+  // pg emits 'error' if the connection drops between queries. Unhandled, that crashes
+  // the Lambda, so keep the error and fail this call instead.
+  let dropped: unknown;
+  client.on('error', (err) => (dropped ??= err));
   await client.connect();
   try {
-    return await fn(client);
+    const result = await fn(client);
+    if (dropped) throw dropped;
+    return result;
   } finally {
     await client.end().catch(() => {});
   }

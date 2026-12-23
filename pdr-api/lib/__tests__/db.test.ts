@@ -1,12 +1,13 @@
 const mockSend = jest.fn();
 const mockConnect = jest.fn();
 const mockEnd = jest.fn();
+const mockOn = jest.fn();
 
 jest.mock('@aws-sdk/client-secrets-manager', () => ({
   SecretsManagerClient: jest.fn(() => ({ send: mockSend })),
   GetSecretValueCommand: jest.fn()
 }));
-jest.mock('pg', () => ({ Client: jest.fn(() => ({ connect: mockConnect, end: mockEnd })) }));
+jest.mock('pg', () => ({ Client: jest.fn(() => ({ connect: mockConnect, end: mockEnd, on: mockOn })) }));
 
 // Fresh module state (no cached credentials) for each test.
 const load = () => require('../db') as typeof import('../db');
@@ -16,6 +17,7 @@ beforeEach(() => {
   mockSend.mockReset().mockResolvedValue({ SecretString: JSON.stringify({ username: 'u', password: 'p' }) });
   mockConnect.mockReset().mockResolvedValue(undefined);
   mockEnd.mockReset().mockResolvedValue(undefined);
+  mockOn.mockReset();
 });
 
 test('opens and closes a connection per call, reading the secret once', async () => {
@@ -40,5 +42,13 @@ test('rethrows other errors without retrying and still closes the connection', a
   const fn = jest.fn().mockRejectedValue({ code: '23505' });
   await expect(withDb(fn)).rejects.toEqual({ code: '23505' });
   expect(fn).toHaveBeenCalledTimes(1);
+  expect(mockEnd).toHaveBeenCalledTimes(1);
+});
+
+test('fails the call when the connection drops between queries', async () => {
+  const { withDb } = load();
+  const dropped = new Error('Connection terminated unexpectedly');
+  const emitError = (err: Error) => mockOn.mock.calls.find(([event]) => event === 'error')![1](err);
+  await expect(withDb(async () => emitError(dropped))).rejects.toBe(dropped);
   expect(mockEnd).toHaveBeenCalledTimes(1);
 });

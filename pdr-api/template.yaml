@@ -894,6 +894,80 @@ Resources:
     Metadata:
       BuildMethod: makefile
 
+  HelloGet:
+    # TODO: remove IsDev when the fee register deploys to test and prod.
+    Condition: IsDev
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Architectures:
+        - x86_64
+      MemorySize: 128
+      # Allows for the cluster resuming from auto-pause. API Gateway stops waiting at 29s.
+      Timeout: 29
+      Description: Hello world list (Postgres)
+      VpcConfig:
+        SubnetIds: !Ref LambdaSubnetIds
+        SecurityGroupIds:
+          - !Ref LambdaSecurityGroupId
+      Environment:
+        Variables:
+          DB_HOST: !GetAtt FeeDBCluster.Endpoint.Address
+          DB_NAME: fee_register
+          DB_SECRET_ARN: !GetAtt FeeDBCluster.MasterUserSecret.SecretArn
+          NODE_EXTRA_CA_CERTS: /var/runtime/ca-cert.pem
+      Policies:
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !GetAtt FeeDBCluster.MasterUserSecret.SecretArn
+      Events:
+        HelloGet:
+          Type: Api
+          Properties:
+            Path: /hello
+            Method: GET
+            RestApiId: !Ref ApiDeployment
+    Metadata:
+      BuildMethod: makefile
+
+  HelloPost:
+    # TODO: remove IsDev when the fee register deploys to test and prod.
+    Condition: IsDev
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Architectures:
+        - x86_64
+      MemorySize: 128
+      # Allows for the cluster resuming from auto-pause. API Gateway stops waiting at 29s.
+      Timeout: 29
+      Description: Hello world create (Postgres)
+      VpcConfig:
+        SubnetIds: !Ref LambdaSubnetIds
+        SecurityGroupIds:
+          - !Ref LambdaSecurityGroupId
+      Environment:
+        Variables:
+          DB_HOST: !GetAtt FeeDBCluster.Endpoint.Address
+          DB_NAME: fee_register
+          DB_SECRET_ARN: !GetAtt FeeDBCluster.MasterUserSecret.SecretArn
+          NODE_EXTRA_CA_CERTS: /var/runtime/ca-cert.pem
+      Policies:
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !GetAtt FeeDBCluster.MasterUserSecret.SecretArn
+      Events:
+        HelloPost:
+          Type: Api
+          Properties:
+            Path: /hello
+            Method: POST
+            RestApiId: !Ref ApiDeployment
+    Metadata:
+      BuildMethod: makefile
+
   # Get sites by park id
   ParkSitesGet:
     FunctionName: ParkSitesGet

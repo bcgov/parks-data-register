@@ -31,6 +31,19 @@ This project makes use of `dynamodb-local` for local development. You can start 
 docker run -d -p 8000:8000 --name dynamodb amazon/dynamodb-local -jar DynamoDBLocal.jar -sharedDb
 ```
 
+### PostgreSQL (fee register)
+
+The fee register uses PostgreSQL. Start PostgreSQL 18 in Docker, then apply the migrations from `pdr-api`:
+
+```
+docker run -d -p 127.0.0.1:5432:5432 --name fee-register-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=fee_register postgres:18
+until docker exec fee-register-db pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done
+export DATABASE_URL=postgres://postgres:postgres@localhost:5432/fee_register
+yarn db:migrate
+```
+
+After changing `lib/schema.ts`, run `yarn db:generate` to create a migration.
+
 ### AWS Credentials
 
 The AWS credentials `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` must exist in your environment as environment variables or in the `.aws` credential file. These values are used by the `aws-sdk` to instantiate sdk objects.

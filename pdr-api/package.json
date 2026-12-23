@@ -4,14 +4,22 @@
   "description": "parks-data-register-api-tests",
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.44.0",
+    "@aws-sdk/client-secrets-manager": "^3.1196.0",
+    "@swc/core": "^1.16.32",
+    "@swc/jest": "^0.2.39",
+    "@types/jest": "^29",
+    "@types/node": "^22",
+    "@types/pg": "^8.23.1",
     "jest": "^29.7.0",
-    "luxon": "^3.4.4"
+    "luxon": "^3.4.4",
+    "typescript": "^7.1.2"
   },
   "scripts": {
     "start": "sam local start-api --env-vars env.json --skip-pull-image 2>&1 | tr '\r' '\n'",
     "start-full": "yarn build && yarn start",
     "build": "sam build --parallel",
-    "test": "export AWS_REGION=local-env && export TABLE_NAME=NameRegistry-tests && yarn build && jest --coverage"
+    "test": "export AWS_REGION=local-env && export TABLE_NAME=NameRegistry-tests && yarn build && jest --coverage",
+    "typecheck": "tsc"
   },
   "jest": {
     "verbose": true,
@@ -26,10 +34,14 @@
       "^/opt/opensearch": "<rootDir>/.aws-sam/build/AWSUtilsLayer/opensearch",
       "^/opt/siteUtils": "<rootDir>/.aws-sam/build/DataUtilsLayer/siteUtils",
       "^/opt/data-constants": "<rootDir>/.aws-sam/build/DataUtilsLayer/data-constants"
+    },
+    "transform": {
+      "^.+\\.ts$": "@swc/jest"
     }
   },
   "dependencies": {
     "@aws-sdk/util-dynamodb": "^3.540.0",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.23.1"
   }
 }

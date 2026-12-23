@@ -27,6 +27,7 @@ jobs:
           cache: "yarn"
           cache-dependency-path: "pdr-api/yarn.lock"
       - run: yarn install --silent --frozen-lockfile
+      - run: yarn typecheck
 
       ### Setup AWS SAM
       - name: Setup AWS SAM

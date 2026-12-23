@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [
+      "node",
+      "jest"
+    ]
+  },
+  "include": [
+    "handlers/**/*.ts",
+    "lib/**/*.ts",
+    "drizzle.config.ts"
+  ]
+}

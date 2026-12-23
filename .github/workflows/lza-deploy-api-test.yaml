@@ -51,6 +51,10 @@ jobs:
           path: |
             **${{ vars.PDR_API_DIRECTORY }}/.aws-sam
           key: ${{ github.sha }}-${{ vars.PDR_API_DIRECTORY }}-sam-cache
+      # Once, before sam build: the TypeScript Lambdas bundle from node_modules.
+      - name: Install dependencies
+        if: steps.cache-sam-build.outputs.cache-hit != 'true'
+        run: yarn install --frozen-lockfile --silent
       - name: Run sam build
         if: steps.cache-sam-build.outputs.cache-hit != 'true'
         run: |

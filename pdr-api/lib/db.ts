@@ -1,35 +1,45 @@
 import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
-import { Pool } from 'pg';
+import { Client } from 'pg';
 
-let pool: Pool | undefined;
+type Credentials = { username: string; password: string };
+let credentials: Promise<Credentials> | undefined;
 
-// One pool per Lambda container. Idle connections close after 10s (pg default),
-// so a warm Lambda doesn't keep the cluster from auto-pausing.
-async function connect(): Promise<Pool> {
-  const { SecretString } = await new SecretsManagerClient().send(
-    new GetSecretValueCommand({ SecretId: process.env.DB_SECRET_ARN })
-  );
-  const { username, password } = JSON.parse(SecretString!);
-  pool = new Pool({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: username, password, ssl: true, max: 1 });
-  pool.on('error', reset);
-  return pool;
+// Cached per Lambda container; cleared after a password rotation.
+function getCredentials(): Promise<Credentials> {
+  credentials ??= new SecretsManagerClient()
+    .send(new GetSecretValueCommand({ SecretId: process.env.DB_SECRET_ARN }))
+    .then(({ SecretString }) => JSON.parse(SecretString!))
+    .catch((err) => {
+      credentials = undefined;
+      throw err;
+    });
+  return credentials;
 }
 
-function reset() {
-  pool?.end().catch(() => {});
-  pool = undefined;
+// One connection per call, closed before returning. Lambda freezes timers between
+// invocations, so a pooled idle connection could stay open and keep Aurora awake.
+// ssl: true needs NODE_EXTRA_CA_CERTS=/var/runtime/ca-cert.pem to verify the RDS certificate.
+async function run<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+  const { username, password } = await getCredentials();
+  const client = new Client({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: username, password, ssl: true });
+  await client.connect();
+  try {
+    return await fn(client);
+  } finally {
+    await client.end().catch(() => {});
+  }
 }
 
 const isAuthFailure = (err: any) => err?.code === '28P01';
 
-// RDS rotates the master password (every 7 days by default). If a warm container's
-// cached password is rejected, re-read the secret and retry once.
-export async function withDb<T>(fn: (pool: Pool) => Promise<T>): Promise<T> {
+// RDS rotates the master password (every 7 days by default). If the cached password
+// is rejected, re-read the secret and retry once.
+export async function withDb<T>(fn: (client: Client) => Promise<T>): Promise<T> {
   try {
-    return await fn(pool ?? (await connect()));
+    return await run(fn);
   } catch (err) {
     if (!isAuthFailure(err)) throw err;
-    reset();
-    return fn(await connect());
+    credentials = undefined;
+    return run(fn);
   }
 }

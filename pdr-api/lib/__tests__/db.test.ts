@@ -1,41 +1,44 @@
-const mockSend = jest.fn().mockResolvedValue({ SecretString: JSON.stringify({ username: 'u', password: 'p' }) });
+const mockSend = jest.fn();
+const mockConnect = jest.fn();
+const mockEnd = jest.fn();
 
 jest.mock('@aws-sdk/client-secrets-manager', () => ({
   SecretsManagerClient: jest.fn(() => ({ send: mockSend })),
   GetSecretValueCommand: jest.fn()
 }));
-jest.mock('pg', () => ({ Pool: jest.fn(() => ({ on: jest.fn(), end: jest.fn().mockResolvedValue(undefined) })) }));
+jest.mock('pg', () => ({ Client: jest.fn(() => ({ connect: mockConnect, end: mockEnd })) }));
 
-// Fresh module state (no cached pool) for each test.
+// Fresh module state (no cached credentials) for each test.
 const load = () => require('../db') as typeof import('../db');
 
 beforeEach(() => {
   jest.resetModules();
-  mockSend.mockClear();
+  mockSend.mockReset().mockResolvedValue({ SecretString: JSON.stringify({ username: 'u', password: 'p' }) });
+  mockConnect.mockReset().mockResolvedValue(undefined);
+  mockEnd.mockReset().mockResolvedValue(undefined);
 });
 
-test('reuses the connection across calls', async () => {
+test('opens and closes a connection per call, reading the secret once', async () => {
   const { withDb } = load();
-  await withDb(async () => 'a');
-  await withDb(async () => 'b');
+  await Promise.all([withDb(async () => 'a'), withDb(async () => 'b')]);
   expect(mockSend).toHaveBeenCalledTimes(1);
+  expect(mockConnect).toHaveBeenCalledTimes(2);
+  expect(mockEnd).toHaveBeenCalledTimes(2);
 });
 
 test('re-reads the secret and retries once when the password was rotated', async () => {
   const { withDb } = load();
-  const fn = jest
-    .fn()
-    .mockRejectedValueOnce({ code: '28P01' })
-    .mockResolvedValueOnce('ok');
+  mockConnect.mockRejectedValueOnce({ code: '28P01' });
+  const fn = jest.fn().mockResolvedValue('ok');
   await expect(withDb(fn)).resolves.toBe('ok');
-  expect(fn).toHaveBeenCalledTimes(2);
+  expect(fn).toHaveBeenCalledTimes(1);
   expect(mockSend).toHaveBeenCalledTimes(2);
 });
 
-test('rethrows other errors without retrying', async () => {
+test('rethrows other errors without retrying and still closes the connection', async () => {
   const { withDb } = load();
   const fn = jest.fn().mockRejectedValue({ code: '23505' });
   await expect(withDb(fn)).rejects.toEqual({ code: '23505' });
   expect(fn).toHaveBeenCalledTimes(1);
-  expect(mockSend).toHaveBeenCalledTimes(1);
+  expect(mockEnd).toHaveBeenCalledTimes(1);
 });

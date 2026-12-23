@@ -1,4 +1,5 @@
 import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Client } from 'pg';
 
 type Credentials = { username: string; password: string };
@@ -19,7 +20,7 @@ function getCredentials(): Promise<Credentials> {
 // One connection per call, closed before returning. Lambda freezes timers between
 // invocations, so a pooled idle connection could stay open and keep Aurora awake.
 // ssl: true needs NODE_EXTRA_CA_CERTS=/var/runtime/ca-cert.pem to verify the RDS certificate.
-async function run<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+async function run<T>(fn: (db: NodePgDatabase) => Promise<T>): Promise<T> {
   const { username, password } = await getCredentials();
   const client = new Client({ host: process.env.DB_HOST, database: process.env.DB_NAME, user: username, password, ssl: true });
   // pg emits 'error' if the connection drops between queries. Unhandled, that crashes
@@ -28,7 +29,7 @@ async function run<T>(fn: (client: Client) => Promise<T>): Promise<T> {
   client.on('error', (err) => (dropped ??= err));
   try {
     await client.connect();
-    const result = await fn(client);
+    const result = await fn(drizzle(client));
     if (dropped) throw dropped;
     return result;
   } finally {
@@ -40,7 +41,7 @@ const isAuthFailure = (err: any) => err?.code === '28P01';
 
 // RDS rotates the master password (every 7 days by default). If the cached password
 // is rejected, re-read the secret and retry once.
-export async function withDb<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+export async function withDb<T>(fn: (db: NodePgDatabase) => Promise<T>): Promise<T> {
   try {
     return await run(fn);
   } catch (err) {

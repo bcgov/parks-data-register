@@ -8,6 +8,7 @@ jest.mock('@aws-sdk/client-secrets-manager', () => ({
   GetSecretValueCommand: jest.fn()
 }));
 jest.mock('pg', () => ({ Client: jest.fn(() => ({ connect: mockConnect, end: mockEnd, on: mockOn })) }));
+jest.mock('drizzle-orm/node-postgres', () => ({ drizzle: jest.fn(() => ({})) }));
 
 // Fresh module state (no cached credentials) for each test.
 const load = () => require('../db') as typeof import('../db');

@@ -60,3 +60,16 @@ test('closes the connection when connecting fails', async () => {
   await expect(withDb(async () => 'ok')).rejects.toThrow('ECONNREFUSED');
   expect(mockEnd).toHaveBeenCalledTimes(1);
 });
+
+test('hands the callback the Drizzle database for the connected client', async () => {
+  const { withDb } = load();
+  const { drizzle } = require('drizzle-orm/node-postgres');
+  const { Client } = require('pg');
+  const db = {};
+  drizzle.mockReturnValueOnce(db);
+  const fn = jest.fn().mockResolvedValue('ok');
+  await withDb(fn);
+  expect(mockConnect).toHaveBeenCalled();
+  expect(drizzle).toHaveBeenCalledWith(Client.mock.results[0].value);
+  expect(fn).toHaveBeenCalledWith(db);
+});

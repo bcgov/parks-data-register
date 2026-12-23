@@ -71,6 +71,13 @@ Parameters:
     Description: Subnets for the fee register Aurora cluster
     Type: CommaDelimitedList
     Default: ''
+  # LZA "App" subnets and security group for Lambdas that connect to Postgres.
+  LambdaSubnetIds:
+    Type: CommaDelimitedList
+    Default: ''
+  LambdaSecurityGroupId:
+    Type: String
+    Default: ''
   # 18+ for temporal keys.
   DBEngineVersion:
     Type: String
@@ -853,6 +860,39 @@ Resources:
       DBClusterIdentifier: !Ref FeeDBCluster
       DBInstanceClass: db.serverless
       Engine: aurora-postgresql
+
+  # Runs Drizzle migrations. Invoked by the deploy workflow; the runner can't reach the DB.
+  FeeDBMigrate:
+    # TODO: remove IsDev when the fee register deploys to test and prod.
+    Condition: IsDev
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub 'fee-db-migrate-${Env}'
+      CodeUri: .
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Architectures:
+        - x86_64
+      MemorySize: 128
+      # Allows for the cluster resuming from auto-pause.
+      Timeout: 300
+      Description: Fee register DB migrations
+      VpcConfig:
+        SubnetIds: !Ref LambdaSubnetIds
+        SecurityGroupIds:
+          - !Ref LambdaSecurityGroupId
+      Environment:
+        Variables:
+          DB_HOST: !GetAtt FeeDBCluster.Endpoint.Address
+          DB_NAME: fee_register
+          DB_SECRET_ARN: !GetAtt FeeDBCluster.MasterUserSecret.SecretArn
+          # Trusts the RDS CA so ssl: true verifies the certificate.
+          NODE_EXTRA_CA_CERTS: /var/runtime/ca-cert.pem
+      Policies:
+        - AWSSecretsManagerGetSecretValuePolicy:
+            SecretArn: !GetAtt FeeDBCluster.MasterUserSecret.SecretArn
+    Metadata:
+      BuildMethod: makefile
 
   # Get sites by park id
   ParkSitesGet:

@@ -76,5 +76,15 @@ jobs:
           TABLE_AUDIT: ${{ vars.TABLE_NAME_AUDIT }}
           DB_SUBNET_IDS: ${{ vars.DB_SUBNET_IDS }}
           VPC_SG: ${{ vars.VPC_SG }}
+          LAMBDA_SUBNET_IDS: ${{ vars.LAMBDA_SUBNET_IDS }}
+          LAMBDA_SG: ${{ vars.LAMBDA_SG }}
         run: |
-          sam deploy --config-env lza-dev --no-confirm-changeset --no-fail-on-empty-changeset --parameter-overrides "Stage=$STAGE" "Env=$ENV" "SSOIssuerUrl=$SSO_ISSUER" "SSOJWKSUri=$SSO_JWKSURI" "KMSKeyId=$KMS_KEY_ARN" "AccountId=$ACCT_ID" "EBSIops=$EBS_IOPS" "OpenSearchSecondaryDomainName=$OPENSEARCH_DOMAIN" "TableNameRegister=$TABLE_REGISTER" "TableNameAudit=$TABLE_AUDIT" "DBSubnetIds=$DB_SUBNET_IDS" "SecurityGroupId=$VPC_SG"
+          sam deploy --config-env lza-dev --no-confirm-changeset --no-fail-on-empty-changeset --parameter-overrides "Stage=$STAGE" "Env=$ENV" "SSOIssuerUrl=$SSO_ISSUER" "SSOJWKSUri=$SSO_JWKSURI" "KMSKeyId=$KMS_KEY_ARN" "AccountId=$ACCT_ID" "EBSIops=$EBS_IOPS" "OpenSearchSecondaryDomainName=$OPENSEARCH_DOMAIN" "TableNameRegister=$TABLE_REGISTER" "TableNameAudit=$TABLE_AUDIT" "DBSubnetIds=$DB_SUBNET_IDS" "SecurityGroupId=$VPC_SG" "LambdaSubnetIds=$LAMBDA_SUBNET_IDS" "LambdaSecurityGroupId=$LAMBDA_SG"
+
+      - name: Run DB migrations
+        env:
+          ENV: ${{ vars.ENVIRONMENT_STAGE }}
+        run: |
+          ERR=$(aws lambda invoke --function-name "fee-db-migrate-$ENV" --cli-read-timeout 0 --query FunctionError --output text out.json)
+          cat out.json
+          [ "$ERR" = "None" ]

@@ -37,6 +37,7 @@ The fee register uses PostgreSQL. Start PostgreSQL 18 in Docker, then apply the 
 
 ```
 docker run -d -p 127.0.0.1:5432:5432 --name fee-register-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=fee_register postgres:18
+until docker exec fee-register-db pg_isready -U postgres; do sleep 1; done
 export DATABASE_URL=postgres://postgres:postgres@localhost:5432/fee_register
 yarn db:migrate
 ```

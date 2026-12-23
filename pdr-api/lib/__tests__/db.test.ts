@@ -70,6 +70,6 @@ test('hands the callback the Drizzle database for the connected client', async (
   const fn = jest.fn().mockResolvedValue('ok');
   await withDb(fn);
   expect(mockConnect).toHaveBeenCalled();
-  expect(drizzle).toHaveBeenCalledWith(Client.mock.results[0].value);
-  expect(fn).toHaveBeenCalledWith(db);
+  expect(drizzle.mock.calls[0][0]).toBe(Client.mock.results[0].value);
+  expect(fn.mock.calls[0][0]).toBe(db);
 });

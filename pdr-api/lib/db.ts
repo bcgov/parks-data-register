@@ -26,8 +26,8 @@ async function run<T>(fn: (client: Client) => Promise<T>): Promise<T> {
   // the Lambda, so keep the error and fail this call instead.
   let dropped: unknown;
   client.on('error', (err) => (dropped ??= err));
-  await client.connect();
   try {
+    await client.connect();
     const result = await fn(client);
     if (dropped) throw dropped;
     return result;

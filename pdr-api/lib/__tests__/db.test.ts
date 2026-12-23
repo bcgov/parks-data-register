@@ -52,3 +52,10 @@ test('fails the call when the connection drops between queries', async () => {
   await expect(withDb(async () => emitError(dropped))).rejects.toBe(dropped);
   expect(mockEnd).toHaveBeenCalledTimes(1);
 });
+
+test('closes the connection when connecting fails', async () => {
+  const { withDb } = load();
+  mockConnect.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+  await expect(withDb(async () => 'ok')).rejects.toThrow('ECONNREFUSED');
+  expect(mockEnd).toHaveBeenCalledTimes(1);
+});
